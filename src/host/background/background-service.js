@@ -8,6 +8,7 @@ const desktopSync = startExtensionSync({ browserRequest: browserPageRequest });
 import { extensionAssetPath } from '../../platform/assets.js';
 import { createTabConnection } from './tab-connection.js';
 import { createPdfDetector, createSidebarCommandHandler } from './sidebar-command.js';
+import { registerReadingMenu } from './reading-menu.js';
 import { readPanelMode, setPanelMode } from '../../platform/panel-mode.js';
 import { createBackgroundPluginRuntime } from '../../plugin/background/background-plugin-runtime.js';
 import { isPluginBridgeMessage } from '../../plugin/bridge/plugin-bridge.js';
@@ -240,6 +241,13 @@ const tabConnection = createTabConnection({ api: chrome });
 const isTabConnected = tabConnection.isTabConnected;
 const reinjectContentScript = (tabId) =>
   tabConnection.reinjectContentScript(tabId, extensionAssetPath('content.js'));
+
+registerReadingMenu({
+  api: globalThis.browser?.sidebarAction ? browser : chrome,
+  appUrl: chrome.runtime.getURL(extensionAssetPath('index.html')),
+  isTabConnected,
+  reinjectContentScript,
+});
 
 const isPdf = createPdfDetector(chrome);
 const handleTabCommand = createSidebarCommandHandler({

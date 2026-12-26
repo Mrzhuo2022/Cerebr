@@ -20,6 +20,9 @@ export const preferencesStore = createStore({
     fontScale: 1,
     developerMode: false,
     panelMode: 'floating',
+    autoTitle: true,
+    keepPageTitle: true,
+    titleModel: '',
 });
 let siteKey = null;
 function applyFontScale(scale) {
@@ -31,7 +34,7 @@ function applyFontScale(scale) {
 }
 export async function loadPreferences() {
     const [settings, language, developerMode, tab] = await Promise.all([
-        syncStorageAdapter.get(['theme', 'fontScale', 'panelSiteOverridesV1']),
+        syncStorageAdapter.get(['theme', 'fontScale', 'panelSiteOverridesV1', 'autoTitle', 'keepPageTitle', 'titleModel']),
         getLanguagePreference(),
         readDeveloperModePreference(),
         browserAdapter.getCurrentTab().catch(() => null),
@@ -48,9 +51,16 @@ export async function loadPreferences() {
     const theme = normalizeThemePreference(settings.theme);
     applyThemePreference(theme);
     applyFontScale(fontScale);
-    preferencesStore.set({ theme, language, fontScale, developerMode });
+    preferencesStore.set({
+        theme, language, fontScale, developerMode,
+        autoTitle: settings.autoTitle !== false,
+        keepPageTitle: settings.keepPageTitle !== false,
+        titleModel: typeof settings.titleModel === 'string' ? settings.titleModel : '',
+    });
 }
 export async function changePreference(key, value) {
+    if (['autoTitle', 'keepPageTitle', 'titleModel'].includes(key))
+        await syncStorageAdapter.set({ [key]: value });
     if (key === 'panelMode') {
         value = await chrome.runtime.sendMessage({ type: 'SET_PANEL_MODE', mode: value });
         if (!value) throw new Error('Could not save panel preference');

@@ -62,9 +62,10 @@ export function attachSidebarDrag(chatContainer) {
     });
 
     listen(
-        chatContainer,
+        document,
         'pointerdown',
         (e) => {
+            if (!chatContainer.contains(e.target) && !e.target.closest?.('.reading-bar')) return;
             if (e.pointerType && e.pointerType !== 'mouse') return;
             if (e.button !== 0 || activePointerId !== null) return;
             if (!canStartDragFromTarget(e.target)) return;

@@ -9,6 +9,7 @@ import {
     useSyncExternalStore,
 } from 'react';
 import { chatManager } from '../../domain/chat/chat-store.js';
+import { canTitle } from '../../runtime/chat/ai-title.js';
 import { displayChatTitle } from '../../domain/chat/chat-title.js';
 import { chatOrganization, orderChatIds } from '../../domain/chat/chat-organization.js';
 import { t } from '../../utils/i18n.js';
@@ -816,6 +817,8 @@ export function ChatNavigation({ wide, open, session, onClose, onNavigate }) {
                     onMove={(folderId) => run(() => chatOrganization.moveChat(menu.id, folderId))}
                     onCreateFolder={() => setDialog({ type: 'createFolder', chatId: menu.id })}
                     onRename={rename}
+                    onGenerateTitle={session?.regenerateTitle && canTitle(menu.chat)
+                        ? () => run(() => session.regenerateTitle(menu.id)) : undefined}
                     onShare={() => share(menu.id)}
                     canManageShare={!!shareOwner && menu.chat?.sharing?.ownerId === shareOwner}
                     onUpdateShare={() =>

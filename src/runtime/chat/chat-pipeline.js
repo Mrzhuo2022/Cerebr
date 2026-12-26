@@ -1,3 +1,4 @@
+import { recordSources } from './reading-sources.js';
 import { callAPI } from './api-client.js';
 import { composeDraftMessage } from '../input/draft-message.js';
 import { showToast } from '../../utils/ui.js';
@@ -87,6 +88,7 @@ function createConversationPipeline({
     onSubmissionPending,
     onSubmitted = () => {},
     onSettled = () => {},
+    onFirstReply,
     isDraftReady = () => true,
 }) {
     const abortControllerRef = { current: null, pendingAbort: false };
@@ -411,10 +413,11 @@ function createConversationPipeline({
         const raceAbort = async (promise) => Promise.race([promise, prelude.aborted]);
         // A selection question originates in the passage the user is reading.
         // Let the UI pause following before the first phase/store notification.
-        const preserveReadingPosition = !!directDraft;
+        const preserveReadingPosition = !!directDraft && !directDraft.selectionOrigin && !directDraft.pageUrl;
         onPhase('thinking', chat.id, { preserveReadingPosition });
         let pendingSubmission;
         let submitted = false;
+        let titleConfig;
         try {
             let messages = cloneMessages(chat.messages);
             let resumeSearchRounds = [];
@@ -436,7 +439,8 @@ function createConversationPipeline({
             // beforeSend accepts the request (including any message transforms).
             if (mode === 'send' && !directDraft)
                 pendingSubmission = onSubmissionPending?.(chat.id, { draft, userMessage });
-            const webpageInfo = await raceAbort(Promise.resolve(getWebpageInfo(chat.id)));
+            const selectionOnly = directDraft?.selectionOnly || (mode === 'regenerate' && messages.at(-1)?.selectionOnly);
+            const webpageInfo = selectionOnly ? null : await raceAbort(Promise.resolve(getWebpageInfo(chat.id)));
             if (webpageInfo === ABORTED) return false;
             const initial = {
                 mode,
@@ -464,6 +468,10 @@ function createConversationPipeline({
             )
                 return false;
             const payload = normalizeWaterfallPayload(before.payload, initial);
+            if (selectionOnly) payload.webpageInfo = null;
+            if (directDraft?.pageUrl && !payload.webpageInfo?.pages?.some(page =>
+                page.url === directDraft.pageUrl && page.content?.trim()))
+                throw new Error(t('reading_page_changed'));
             // Bind legacy history only when a request is actually submitted.
             // Merely viewing it must not publish a guessed model to other devices.
             if (!chat.modelSelection && config.id) {
@@ -476,6 +484,8 @@ function createConversationPipeline({
             updateTitleForQuestion(chat, payload.webpageInfo, firstQuestionTitle);
             if (mode === 'send') {
                 const userMessage = resolveUserMessage(payload, initial);
+                if (selectionOnly) userMessage.selectionOnly = true;
+                recordSources(userMessage, payload.webpageInfo, directDraft?.selectionOrigin);
                 await chatManager.addMessageToChat(chat.id, userMessage);
                 submitted = true;
                 pendingSubmission?.commit();
@@ -487,11 +497,12 @@ function createConversationPipeline({
                 await onSubmitted(chat.id, { preserveDraft: !!directDraft || !!pendingSubmission, preserveReadingPosition });
                 payload.messages = [...payload.messages, userMessage];
             } else {
+                if (!selectionOnly) recordSources(messages.at(-1), payload.webpageInfo);
                 chat.messages = cloneMessages(messages);
                 chatManager.markChatDirty(chat.id);
                 persistChat();
             }
-            await executeRequestAttempts({
+            const result = await executeRequestAttempts({
                 mode,
                 chatId: chat.id,
                 apiConfig: payload.apiConfig,
@@ -501,6 +512,7 @@ function createConversationPipeline({
                 resumeSearchRounds: payload.apiConfig.modelName === config.modelName ? resumeSearchRounds : [],
                 promptBaseContext: { trigger: mode === 'send' ? 'draft.submit' : 'message.regenerate' },
             });
+            if (firstQuestionTitle && result?.content?.trim()) titleConfig = config;
             return true;
         } catch (error) {
             if (!isAbortError(error)) {
@@ -523,6 +535,7 @@ function createConversationPipeline({
             chatManager.markChatDirty(chat.id);
             persistChat();
             onSettled(chat.id);
+            if (titleConfig) onFirstReply?.(chat, titleConfig);
         }
     }
     async function schedule(mode, index, directDraft) {
@@ -547,6 +560,14 @@ function createConversationPipeline({
         abortControllerRef,
         abortActiveReply,
         sendMessage: () => schedule('send'),
+        sendSummary: ({ selection, url, title, translate }) => schedule('send', undefined, {
+            text: t(translate ? 'reading_translate_prompt' : selection ? 'reading_selection_prompt' : 'reading_page_prompt'),
+            quotes: selection ? [selection] : [],
+            imageTags: [],
+            selectionOnly: !!selection,
+            selectionOrigin: selection ? { title, url } : null,
+            pageUrl: selection ? null : url,
+        }),
         // The selection toolbar needs the submission result, not the end of
         // the streamed answer. The scheduler still owns the full request so
         // stopping and subsequent sends in this conversation keep working.
@@ -585,6 +606,7 @@ export function createChatPipeline(options) {
         abortActiveReply: (id = currentId()) => conversations.get(id)?.abortActiveReply() || Promise.resolve(),
         abortAll: () => Promise.all([...conversations.values()].map(request => request.abortActiveReply())),
         sendMessage: () => conversation()?.sendMessage(),
+        sendSummary: (id, request) => conversation(id)?.sendSummary(request),
         sendSelection: (text, question) => conversation()?.sendSelection(text, question) || Promise.resolve(false),
         regenerateMessage: target => conversation()?.regenerateMessage(target),
         getCurrentChat: () => options.chatManager.getCurrentChat() || null,

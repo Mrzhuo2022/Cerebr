@@ -22,7 +22,9 @@ import { desktopBrowserStore } from '../platform/desktop-browser.js';
 import { createReadingProgressManager } from '../utils/reading-progress.js';
 import { syncChatBottomExtraPadding } from '../utils/scroll.js';
 import { createShellPluginRuntime } from '../plugin/shell/shell-plugin-runtime.js';
-import { loadPreferences } from './state/preferences.js';
+import { attachReadingCommands, startReading } from './reading-commands.js';
+import { generateTitle } from '../runtime/chat/ai-title.js';
+import { loadPreferences, preferencesStore } from './state/preferences.js';
 import { attachSidebarDrag } from '../platform/sidebar-drag.js';
 import { t } from '../utils/i18n.js';
 import { attachDesktopUpdates } from '../platform/desktop-updates.js';
@@ -198,6 +200,7 @@ export function createSession({ messageInput, chatContainer, getPdfSource, getPd
         chatManager,
         editor,
         getSelectedApiConfig,
+        onFirstReply: (chat, config) => void generateTitle(chatManager, chat, config, preferencesStore.getSnapshot()),
         getWebpageInfo: (id) => getEnabledTabsContent(id, {
             pdfTexts: getPdfTexts?.(id),
             cachedOnly: !isExtensionEnvironment && !desktopBrowserStore.getSnapshot().session,
@@ -432,6 +435,7 @@ export function createSession({ messageInput, chatContainer, getPdfSource, getPd
         },
         { capture: true }
     );
+    const readingContext = { chatManager, switchChat, pipeline, signal: events.signal };
     listen(window, 'pagehide', flush);
     if (isExtensionEnvironment && window.parent === window)
         listen(window, 'cerebr:newChat', () => void newChat());
@@ -459,7 +463,11 @@ export function createSession({ messageInput, chatContainer, getPdfSource, getPd
             const token = new URLSearchParams(location.hash.slice(1)).get('selectionToken');
             if (!token || data.token !== token || typeof data.text !== 'string' || !data.text.trim()) return;
             openPage(null);
-            if (data.action === 'add') {
+            if (data.action === 'reading-summary' || data.action === 'reading-translate') {
+                void startReading(readingContext, {
+                    url: data.url, selection: data.text.trim(), translate: data.action === 'reading-translate',
+                }).catch(error => notify(error.message, { type: 'error' }));
+            } else if (data.action === 'add') {
                 editor.addQuote(data.text);
                 editor.focus();
             } else if (data.action === 'send' && typeof data.prompt === 'string' && data.prompt.trim())
@@ -529,6 +537,8 @@ export function createSession({ messageInput, chatContainer, getPdfSource, getPd
         .start()
         .then(() => {
             if (disposed) return runtime.stop();
+            if (isExtensionEnvironment)
+                attachReadingCommands(readingContext);
             if (isExtensionEnvironment && window.parent !== window)
                 window.parent.postMessage({ type: 'CEREBR_IFRAME_READY' }, '*');
         })
@@ -539,6 +549,13 @@ export function createSession({ messageInput, chatContainer, getPdfSource, getPd
         pipeline,
         switchChat,
         newChat,
+        async regenerateTitle(id) {
+            const chat = chatManager.chats.get(id);
+            if (!chat) return;
+            notify(t('reading_naming'));
+            const ok = await generateTitle(chatManager, chat, getSelectedApiConfig(chat), preferencesStore.getSnapshot(), true);
+            notify(t(ok ? 'reading_named' : 'reading_name_failed'), { type: ok ? 'info' : 'error' });
+        },
         selectModel: async (index, modelName) => {
             const state = apiStore.getSnapshot();
             const selection = configModelSelection(state.configs[index], state, modelName);

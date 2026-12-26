@@ -18,6 +18,7 @@
     "scripting",
     "webRequest",
     "activeTab",
+    "contextMenus",
     "tabs",
     "tabGroups",
     "unlimitedStorage"

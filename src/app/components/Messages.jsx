@@ -11,6 +11,7 @@ import {
 import { enhanceCodeBlocks } from '../../render/message/markdown-enhancements.js';
 import { morphHtml } from '../../render/message/morph-html.js';
 import { openImagePreview } from '../state/image-preview.js';
+import { ReadingSources } from './ReadingTools.jsx';
 import { t } from '../../utils/i18n.js';
 import { LoadingState, ThinkingState } from './ThinkingState.jsx';
 import { TextFiles } from './ComposerFiles.jsx';
@@ -142,6 +143,8 @@ const SearchChips = memo(function SearchChips({ rounds }) {
 });
 
 export const Message = memo(function Message({
+    readingSources,
+    previousSources,
     content,
     reasoning_content: reasoning,
     searchRounds,
@@ -244,6 +247,9 @@ export const Message = memo(function Message({
                 ((!images.length && !attached.files.length && !searchRounds?.length) || !!text.trim()) && (
                     <Markup className="main-content" text={text} updating={updating} />
                 )
+            )}
+            {role === 'user' && readingSources && (
+                <ReadingSources sources={readingSources} previous={previousSources} />
             )}
         </div>
     );

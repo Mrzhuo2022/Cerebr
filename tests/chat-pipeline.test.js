@@ -43,6 +43,29 @@ function setup(plugins = {}, getWebpageInfo = async () => null, managerOverrides
     return { pipeline, chat, editor, phase, manager, submitted };
 }
 describe('React chat session pipeline', () => {
+    it('summarizes only the passage, including when regenerating, without changing the draft', async () => {
+        const read = vi.fn(async () => ({ pages: [{ content: 'private body' }] }));
+        const { pipeline, chat, editor } = setup({}, read);
+        callAPI.mockReset().mockResolvedValue({ controller: new AbortController(), processStream: async () => ({ content: 'answer' }) });
+        const origin = { title: 'Source', url: 'https://example.org/page' };
+        expect(await pipeline.sendSummary(chat.id, { ...origin, selection: 'passage' })).toBe(true);
+        expect(chat.messages[0]).toMatchObject({ selectionOnly: true, selectionQuotes: ['passage'], readingSources: [origin] });
+        expect(await pipeline.regenerateMessage(0)).toBe(true);
+        expect(read).not.toHaveBeenCalled();
+        expect(editor.clear).not.toHaveBeenCalled();
+        for (const [params] of callAPI.mock.calls) expect(params.webpageInfo).toBeNull();
+    });
+
+    it('attaches sources after acceptance and rejects a page that changed during extraction', async () => {
+        const page = { title: 'Page', url: 'https://example.org/article', content: 'article text' };
+        const { pipeline, chat } = setup({}, async () => ({ pages: [page] }));
+        callAPI.mockReset().mockResolvedValue({ controller: new AbortController(), processStream: async () => ({ content: 'answer' }) });
+        expect(await pipeline.sendSummary(chat.id, { url: 'https://example.org/other' })).toBe(false);
+        expect(chat.messages).toEqual([]);
+        expect(callAPI).not.toHaveBeenCalled();
+        expect(await pipeline.sendSummary(chat.id, { url: page.url })).toBe(true);
+        expect(chat.messages[0].readingSources).toEqual([{ title: page.title, url: page.url }]);
+    });
     it('shows a pending submission before page extraction and hooks, then commits the transformed message once', async () => {
         let releasePage, releaseHook;
         const pending = { commit: vi.fn(), rollback: vi.fn() };

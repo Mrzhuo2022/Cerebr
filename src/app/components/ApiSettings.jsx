@@ -6,6 +6,7 @@ import {
     duplicateConfig,
     deleteConfig,
     addConfig,
+    retryModelDiscovery,
     saveApiConfigs,
 } from '../state/api-configs.js';
 import { t } from '../../utils/i18n.js';
@@ -29,6 +30,7 @@ const endpointLabel = (value) => {
 function ConnectionEditor({
     config,
     models,
+    discoveryEmpty,
     selectedModel,
     index,
     selected,
@@ -46,8 +48,8 @@ function ConnectionEditor({
         <div className="connection-editor">
             <div className="connection-editor-heading">
                 <div>
-                    <h2>{config.modelName || endpointLabel(config.baseUrl)}</h2>
-                    <span>{t('api_connection_details')}</span>
+                    <h2>{config.modelName || (config.baseUrl ? endpointLabel(config.baseUrl) : t('api_connection_details'))}</h2>
+                    {(config.modelName || config.baseUrl) && <span>{t('api_connection_details')}</span>}
                 </div>
                 <div className="connection-actions">
                     <button
@@ -124,6 +126,14 @@ function ConnectionEditor({
                     </div>
                 ))}
             </div>
+            {discoveryEmpty && (
+                <div className="discovery-empty">
+                    <span>{t('reading_no_models')}</span>
+                    <button className="settings-button" type="button" onClick={() => retryModelDiscovery(config.id)}>
+                        {t('reading_retry')}
+                    </button>
+                </div>
+            )}
             <div className="connection-advanced">
                 <button
                     className="connection-disclosure"
@@ -261,7 +271,7 @@ export function ApiSettings({ visible, onBack, chat, onSelectConfig = selectConf
                                 </span>
                                 <span className="connection-item-copy">
                                     <strong>{config.modelName || endpointLabel(config.baseUrl)}</strong>
-                                    <small>{endpointLabel(config.baseUrl)}</small>
+                                    {config.baseUrl && <small>{endpointLabel(config.baseUrl)}</small>}
                                 </span>
                                 {i === selected && (
                                     <span
@@ -279,6 +289,7 @@ export function ApiSettings({ visible, onBack, chat, onSelectConfig = selectConf
                         key={editing.id}
                         config={editing}
                         models={state.modelLists?.[editing.id] || []}
+                        discoveryEmpty={state.modelLists?.[editing.id]?.length === 0}
                         selectedModel={selection?.configId === editing.id ? selection.modelName : undefined}
                         index={index}
                         selected={selection?.configId === editing.id}

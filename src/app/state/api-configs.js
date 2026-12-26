@@ -50,12 +50,21 @@ apiStore.subscribe(() => {
     }
     if (modelLists !== state.modelLists) apiStore.set({ modelLists });
 });
+export function retryModelDiscovery(id) {
+    modelRequests.delete(id);
+    apiStore.set(state => {
+        const modelLists = { ...state.modelLists };
+        delete modelLists[id];
+        return { ...state, modelLists };
+    });
+}
+
 export function normalizeConfig(config = {}) {
     return {
         ...config,
         id: config.id || crypto.randomUUID(),
         apiKey: config.apiKey ?? '',
-        baseUrl: normalizeChatCompletionsUrl(config.baseUrl ?? 'https://api.0-0.pro/v1/chat/completions'),
+        baseUrl: normalizeChatCompletionsUrl(config.baseUrl ?? ''),
         modelName: config.modelName ?? '',
         advancedSettings: {
             ...config.advancedSettings,

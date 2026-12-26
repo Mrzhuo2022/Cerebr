@@ -27,6 +27,7 @@
 @import './components/selection-actions.css';
 @import './components/desktop.css';
 @import './components/desktop-sync.css';
+@import './components/reading.css';
 
 @import '../htmd/styles/math.css';
 @import '../htmd/styles/table.css';

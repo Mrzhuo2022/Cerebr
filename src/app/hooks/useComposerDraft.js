@@ -6,7 +6,7 @@ import { getDraftQuotes } from '../../runtime/input/draft-quotes.js';
 import { hasPendingFileImports, getPendingFileImports } from '../../runtime/input/file-import-state.js';
 
 // Observe the native editor; React never rewrites its text, selection or undo history.
-export function useComposerDraft(inputRef, rowRef, hasSources = false) {
+export function useComposerDraft(inputRef, rowRef, hasSources = false, compact = false) {
     const [state, setState] = useState({ empty: true, textEmpty: true, expanded: false, composing: false });
     useEffect(() => {
         const input = inputRef.current;
@@ -118,5 +118,5 @@ export function useComposerDraft(inputRef, rowRef, hasSources = false) {
     useLayoutEffect(() => {
         if (inputRef.current) adjustTextareaHeight({ textarea: inputRef.current });
     }, [state.expanded, state.textEmpty, hasSources, inputRef]);
-    return { ...state, expanded: state.expanded || hasSources };
+    return { ...state, expanded: state.expanded || (hasSources && !compact) };
 }

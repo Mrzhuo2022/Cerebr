@@ -38,7 +38,7 @@ import {
     ACTION_ICONS,
 } from '../../runtime/selection/selection-store.js';
 
-export function SelectionActions({ scope, page = false, disabled = false, highlightMath = false, onAdd, onSend }) {
+export function SelectionActions({ scope, page = false, disabled = false, highlightMath = false, onAdd, onSend, onRead }) {
     const settings = useSyncExternalStore(selectionStore.subscribe, selectionStore.getSnapshot);
     const [selection, setSelection] = useState(null);
     const [customize, setCustomize] = useState(false);
@@ -192,6 +192,10 @@ export function SelectionActions({ scope, page = false, disabled = false, highli
                             },
                         ],
                         more: [
+                            ...(onRead ? [
+                                { id: 'reading-summary', label: t('reading_summary'), action: 'reading-summary', icon: <ActionIcon name="sparkle" /> },
+                                { id: 'reading-translate', label: t('reading_translate'), action: 'reading-translate', icon: <ActionIcon name="chat-list" /> },
+                            ] : []),
                             ...settings.actions.map((item) => ({
                                 id: item.id,
                                 label: item.name,
@@ -212,9 +216,10 @@ export function SelectionActions({ scope, page = false, disabled = false, highli
                             setCustomize((value) => !value);
                             return;
                         }
-                        if (id === 'add') {
+                        if (id === 'add' || (onRead && ['reading-summary', 'reading-translate'].includes(id))) {
                             try {
-                                await onAdd(selection.text);
+                                if (id === 'add') await onAdd(selection.text);
+                                else await onRead(selection.text, id);
                                 dismiss();
                             } catch (e) {
                                 setError(e.message);

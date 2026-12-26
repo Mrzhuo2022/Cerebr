@@ -1,3 +1,4 @@
+import { TitleSettings } from './ReadingTools.jsx';
 import { SyncSettings } from './SyncSettings.jsx';
 import { DesktopUpdateSettings } from './DesktopUpdateSettings.jsx';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -151,6 +152,7 @@ export function Preferences({ visible, onBack, saveDraft }) {
                     </div>
                 </div>
             </section>
+            <TitleSettings values={values} update={update} />
             <section className="preferences-section">
                 <div className="settings-section-heading">
                     <h2>{t('preferences_extensions')}</h2>

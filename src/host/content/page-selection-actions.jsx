@@ -35,6 +35,7 @@ export async function mountPageSelectionActions({ onAction }) {
         <SelectionActions
             page
             scope={scope}
+            onRead={(text, action) => onAction({ action, text, url: location.href })}
             onAdd={(text) => onAction({ action: 'add', text })}
             onSend={(text, prompt) => onAction({ action: 'send', text, prompt })}
         />

@@ -18,6 +18,7 @@
     "scripting",
     "webRequest",
     "activeTab",
+    "contextMenus",
     "sidePanel",
     "tabs",
     "tabGroups",

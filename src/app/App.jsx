@@ -22,6 +22,7 @@ import { EPUB_MIME } from '../runtime/input/epub-limits.js';
 import { extraAttachmentAccept } from '../runtime/input/extra-attachment-formats.js';
 import { ApiSettings } from './components/ApiSettings.jsx';
 import { Preferences } from './components/Preferences.jsx';
+import { ReadingBar } from './components/ReadingTools.jsx';
 import { ChatNavigation } from './components/ChatNavigation.jsx';
 import { useSharedConversation, SharedConversationStatus } from './components/SharedConversation.jsx';
 import { useWideLayout } from './hooks/useWideLayout.js';
@@ -85,7 +86,7 @@ export function App({ localPdf }) {
         pdfTarget.current = { tab, chatId: chat.id };
         pdfPicker.current.click();
     };
-    const draft = useComposerDraft(inputRef, composerRowRef, sources.selected.length > 0 || sources.reserveSources);
+    const draft = useComposerDraft(inputRef, composerRowRef, sources.selected.length > 0 || sources.reserveSources, !wide);
     const [elapsed, setElapsed] = useState(0);
     const [showScroll, setShowScroll] = useState(false);
     const previousTop = useRef(0);
@@ -294,16 +295,10 @@ export function App({ localPdf }) {
                 onClose={() => uiStore.set({ navigationOpen: false })}
                 onNavigate={navigate}
             />
-            <button
-                type="button"
-                className="chat-navigation-mobile-toggle"
-                aria-label={t('nav_open_navigation')}
-                aria-expanded={ui.navigationOpen}
-                hidden={!!ui.page || pluginPageOpen || ui.navigationOpen}
-                onClick={() => navigate('history')}
-            >
-                <Icon name="sidebar-open" />
-            </button>
+            {!ui.page && !pluginPageOpen && !navigationCoversChat && (!ui.pdf || !wide) && (
+                <ReadingBar session={shared.pending ? null : session} title={chat?.title} wide={wide}
+                    onHistory={() => navigate('history')} />
+            )}
             <ChatSearch containerRef={chatRef} chatId={chat?.id} disabled={!!ui.page || navigationCoversChat} />
             <Slot name="shell.chat.before" />
             <div
@@ -327,6 +322,7 @@ export function App({ localPdf }) {
                     <Message
                         key={`${chat.id}-${index}`}
                         {...message}
+                        previousSources={messages[index - 2]?.readingSources}
                         updating={
                             requestActive &&
                             displayedPhase === 'replying' &&

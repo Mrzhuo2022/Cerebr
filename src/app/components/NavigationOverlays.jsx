@@ -10,6 +10,7 @@ export function NavigationMenu({
     onMove,
     onCreateFolder,
     onRename,
+    onGenerateTitle,
     onDelete,
     onShare,
     canManageShare,
@@ -126,6 +127,12 @@ export function NavigationMenu({
                         <Icon name="edit-message" />
                         <span>{t('nav_rename')}</span>
                     </button>
+                    {target.kind === 'chat' && onGenerateTitle && (
+                        <button role="menuitem" type="button" onClick={() => action(onGenerateTitle)}>
+                            <Icon name="new-chat" />
+                            <span>{t('reading_retitle')}</span>
+                        </button>
+                    )}
                     {target.kind === 'chat' && target.chat?.messages.length > 0 && (
                         <>
                             <button role="menuitem" type="button" onClick={() => action(onShare)}>

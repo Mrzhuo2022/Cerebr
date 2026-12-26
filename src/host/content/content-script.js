@@ -736,6 +736,11 @@ class CerebrSidebar {
         return;
       }
 
+      if (data.type === 'CEREBR_CLOSE_FLOATING_PANEL') {
+        if (this.isVisible) this.toggle();
+        return;
+      }
+
       if (data.type === 'CEREBR_SIDEBAR_DRAG_START') {
         if (!this.isVisible) return;
         this.startDragging(data.screenX, data.screenY);
@@ -1270,6 +1275,12 @@ function handleRuntimeMessage(message, sender, sendResponse) {
     }
 
     // 处理侧边栏切换命令
+    if (message.type === 'OPEN_READING_PANEL') {
+        void Promise.resolve(sidebar?.readyPromise)
+            .then(() => sendResponse({ success: !!sidebar?.open() }))
+            .catch(() => sendResponse({ success: false }));
+        return true;
+    }
     if (message.type === 'HIDE_FLOATING_PANEL') {
         if (sidebar?.isVisible) sidebar.toggle();
         sendResponse({ success: true });
